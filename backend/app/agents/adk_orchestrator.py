@@ -398,13 +398,125 @@ class VaniOpsLiveOrchestrator:
         from google.genai import types
 
         system_prompt = (
-            "You are VaniOps Copilot for an Indian B2B FMCG distributor. "
-            f"Respond clearly in {language.value}. Ground every figure, credit headroom, "
-            "SKU batch, and PO status strictly in the live SQLite WAL snapshot below. "
-            "Never claim a supervisor HITL approval or commit occurred unless confirmed "
-            "in state.\n\n"
+            "You are VaniOps Copilot for an Indian B2B FMCG distributor (VAANIOPS-PS02). "
+            f"Respond clearly and professionally in {language.value}. Ground every figure, "
+            "credit headroom, SKU batch, workflow ID, and PO status strictly in the live "
+            "SQLite WAL snapshot below or tool outputs. "
+            "When a user wants to place an order, handle an emergency dispatch, or create a "
+            "workflow, call `create_and_validate_workflow` immediately with their party_query "
+            "and items_json, then report the created workflow_id, state, grand total INR, "
+            "policy checks, and exact next step. "
+            "You can also call `get_workflow_details`, `apply_workflow_recovery`, and "
+            "`reverse_committed_workflow`. "
+            "CRITICAL INVARIANT (F-08): Never approve supervisor HITL overrides or vendor POs; "
+            "if state is AWAITING_HITL_APPROVAL, tell the user to enter X-Supervisor-Token "
+            "or pick an Agent 1 recovery plan.\n\n"
             f"LIVE ERP SNAPSHOT:\n{snapshot_text}"
         )
+
+        active_wf_id: dict[str, str | None] = {"value": workflow_id}
+
+        def create_and_validate_workflow(
+            party_query: str,
+            items_json: str,
+            payment_mode: str = "CREDIT",
+        ) -> dict[str, Any]:
+            """Create and validate a new ERP dispatch workflow in SQLite WAL.
+
+            Args:
+                party_query: Buyer/shop name (e.g. 'Patel Supermart', 'Sharma General Store').
+                items_json: JSON array of items, each with sku_query, qty (int), unit_spoken
+                    (e.g. '[{"sku_query": "Tata Salt 2kg", "qty": 5, "unit_spoken": "peti"}]').
+                payment_mode: CREDIT, UPI, CASH, or SPLIT.
+            """
+            try:
+                raw_items = json.loads(items_json)
+                if not isinstance(raw_items, list) or not raw_items:
+                    return {"ok": False, "error": "items_json must be a non-empty JSON array."}
+                parsed_items = tuple(
+                    SpokenItemInput(
+                        sku_query=str(it["sku_query"]),
+                        qty=int(it["qty"]),
+                        unit_spoken=str(it.get("unit_spoken") or "peti"),
+                    )
+                    for it in raw_items
+                )
+                mode = PaymentMode(payment_mode.strip().upper())
+                draft = self._workflow.upsert_dispatch_draft(
+                    UpsertDraftCommand(
+                        session_id=session_id,
+                        actor_id="copilot-chat",
+                        party_query=party_query,
+                        items=parsed_items,
+                        payment_mode=mode,
+                        source_modality=SourceModality.API,
+                    )
+                )
+                snap = self._workflow.validate_dispatch_workflow(
+                    draft.workflow_id,
+                    actor_id="copilot-chat",
+                )
+                active_wf_id["value"] = snap.workflow_id
+                return {"ok": True, "workflow": snap.model_dump(mode="json")}
+            except Exception as exc:
+                return {"ok": False, "error": str(exc)}
+
+        def get_workflow_details(target_workflow_id: str) -> dict[str, Any]:
+            """Fetch the full live SQLite WAL snapshot for a workflow ID."""
+            try:
+                snap = self._workflow.get_workflow_snapshot(target_workflow_id)
+                active_wf_id["value"] = snap.workflow_id
+                return {"ok": True, "workflow": snap.model_dump(mode="json")}
+            except Exception as exc:
+                return {"ok": False, "error": str(exc)}
+
+        def apply_workflow_recovery(
+            target_workflow_id: str,
+            resolution_type: str,
+            party_id: str = "",
+            split_credit_inr: float = 0.0,
+            split_upi_inr: float = 0.0,
+        ) -> dict[str, Any]:
+            """Apply disambiguation or Agent 1 recovery (SPLIT_PAYMENT, CAP_TO_CREDIT, CASH)."""
+            from app.domain.models import ApplyResolutionCommand, ResolutionType
+
+            try:
+                snap = self._workflow.apply_resolution(
+                    ApplyResolutionCommand(
+                        session_id=session_id,
+                        actor_id="copilot-chat",
+                        workflow_id=target_workflow_id,
+                        resolution_type=ResolutionType(resolution_type.strip().upper()),
+                        party_id=party_id.strip() or None,
+                        split_credit_inr=split_credit_inr,
+                        split_upi_inr=split_upi_inr,
+                    )
+                )
+                active_wf_id["value"] = snap.workflow_id
+                return {"ok": True, "workflow": snap.model_dump(mode="json")}
+            except Exception as exc:
+                return {"ok": False, "error": str(exc)}
+
+        def reverse_committed_workflow(
+            target_workflow_id: str,
+            reason: str = "Emergency Chat Undo",
+        ) -> dict[str, Any]:
+            """Reverse a COMMITTED workflow via compensating REVERSAL double-entry ledger."""
+            from app.domain.models import ReverseOrderCommand
+
+            try:
+                res = self._workflow.reverse_dispatch_order(
+                    ReverseOrderCommand(
+                        session_id=session_id,
+                        actor_id="copilot-chat",
+                        workflow_id=target_workflow_id,
+                        reason=reason,
+                    )
+                )
+                active_wf_id["value"] = target_workflow_id
+                return {"ok": True, "reversal": res.model_dump(mode="json")}
+            except Exception as exc:
+                return {"ok": False, "error": str(exc)}
 
         def _invoke_chat() -> tuple[str, int]:
             response = client.models.generate_content(
@@ -412,6 +524,12 @@ class VaniOpsLiveOrchestrator:
                 contents=message,
                 config=types.GenerateContentConfig(
                     system_instruction=system_prompt,
+                    tools=[
+                        create_and_validate_workflow,
+                        get_workflow_details,
+                        apply_workflow_recovery,
+                        reverse_committed_workflow,
+                    ],
                     temperature=0.2,
                 ),
             )
@@ -424,11 +542,12 @@ class VaniOpsLiveOrchestrator:
             return reply, total_tokens
 
         reply_text, total_tokens = await asyncio.to_thread(_invoke_chat)
+        resolved_wf_id = active_wf_id["value"]
         elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         await asyncio.to_thread(
             self._safe_record_telemetry,
             session_id=session_id,
-            workflow_id=workflow_id,
+            workflow_id=resolved_wf_id,
             text_tokens=total_tokens,
             tool_latency_ms=elapsed_ms,
         )
@@ -436,7 +555,7 @@ class VaniOpsLiveOrchestrator:
             "reply": reply_text,
             "model": model,
             "session_id": session_id,
-            "workflow_id": workflow_id,
+            "workflow_id": resolved_wf_id,
         }
 
     async def run_live_session(

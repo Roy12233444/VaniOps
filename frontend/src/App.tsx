@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BookOpenCheck, Bot, MessageSquareText } from 'lucide-react';
 import {
+  ApiRequestError,
   applyWorkflowResolution,
   commitWorkflow,
   decideHitlApproval,
@@ -271,6 +272,10 @@ export default function App() {
         text: `Parsed text intent -> ${created.workflow_id} persisted & validated in SQLite WAL.`,
       });
     } catch (err) {
+      if (err instanceof ApiRequestError && err.code === 'TEXT_INTENT_UNPARSEABLE') {
+        await handleAskCopilot(text);
+        return;
+      }
       setStatusBanner({
         tone: 'rose',
         text: err instanceof Error ? err.message : 'Failed to parse intent',
@@ -318,6 +323,9 @@ export default function App() {
         activeOrder.id !== 'WF-STANDBY' ? activeOrder.id : undefined,
         state.language
       );
+      if (res.workflow_id) {
+        await syncFromBackend(res.workflow_id);
+      }
       setChatMessages((prev) => [
         ...prev,
         {

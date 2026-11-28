@@ -935,8 +935,8 @@ export async function sendCopilotChat(
   sessionId: string,
   workflowId: string | undefined,
   language: LanguageCode
-): Promise<{ reply: string; model?: string }> {
-  return requestJson<{ reply: string; model?: string }>('/api/chat', {
+): Promise<{ reply: string; model?: string; workflow_id?: string | null }> {
+  return requestJson<{ reply: string; model?: string; workflow_id?: string | null }>('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
