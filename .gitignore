@@ -1,0 +1,51 @@
+# --- Secrets & Environment Files ---
+.env
+.env.*
+!.env.example
+*.pem
+*service-account*.json
+credentials*.json
+
+# --- Local Drafts, Mockups & Non-Repo Archives ---
+vaniops-_-vaaniops-ps02 (1)/
+IMAGES/
+docs/Idea/
+
+# --- Python & uv ---
+.venv/
+backend/.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+/dist/
+/backend/dist/
+build/
+*.egg-info/
+
+# --- SQLite Runtime & Logs ---
+*.db
+*.db-wal
+*.db-shm
+backend/data/
+*.log
+
+# --- Frontend Node / Vite (Keep frontend/dist/ tracked for Zero-Docker Render deploy) ---
+node_modules/
+frontend/node_modules/
+.vite/
+frontend/.vite/
+!frontend/dist/
+!frontend/dist/**
+
+# --- OS & IDE Noise ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
