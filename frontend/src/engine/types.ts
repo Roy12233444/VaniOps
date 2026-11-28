@@ -1,4 +1,4 @@
-export type ActiveView = 'dispatch' | 'ledger' | 'agent-ops';
+export type ActiveView = 'dispatch' | 'ledger' | 'agent-ops' | 'architecture';
 
 export type AuthMode = 'OFFLINE_DETERMINISTIC' | 'AI_STUDIO' | 'VERTEX_AI';
 

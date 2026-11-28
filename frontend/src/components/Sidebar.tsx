@@ -7,6 +7,7 @@ import {
   ChevronRight,
   GitCompareArrows,
   History,
+  Layers,
   LayoutGrid,
   Menu,
   MessageSquareText,
@@ -60,6 +61,7 @@ const VIEW_TABS: {
   { id: 'dispatch', label: 'AI Dispatch Chat', icon: MessageSquareText },
   { id: 'ledger', label: 'ERP Ledger Vault', icon: BookOpenCheck },
   { id: 'agent-ops', label: 'Agent Ops (POs & Comms)', icon: Bot },
+  { id: 'architecture', label: 'Architecture & Guide', icon: Layers },
 ];
 
 const LANGUAGES: LanguageCode[] = ['HI', 'HINGLISH', 'EN'];

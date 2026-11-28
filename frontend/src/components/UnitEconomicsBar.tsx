@@ -1,4 +1,4 @@
-import { Menu, ShieldCheck, Cpu, HelpCircle, Sparkles } from 'lucide-react';
+import { Menu, ShieldCheck, Cpu, HelpCircle, QrCode, Sparkles } from 'lucide-react';
 import { AuthMode, LiveTelemetrySummary } from '../engine/types';
 import { triggerHaptic } from '../utils/haptics';
 
@@ -7,6 +7,7 @@ interface UnitEconomicsBarProps {
   telemetry: LiveTelemetrySummary;
   onOpenMobileNav: () => void;
   onOpenGuide: () => void;
+  onOpenJuryQr: () => void;
 }
 
 const AUTH_MODE_META: Record<AuthMode, { label: string; shortLabel: string }> = {
@@ -29,6 +30,7 @@ export function UnitEconomicsBar({
   telemetry,
   onOpenMobileNav,
   onOpenGuide,
+  onOpenJuryQr,
 }: UnitEconomicsBarProps) {
   const authMeta = AUTH_MODE_META[authMode];
   const isLiveGemini = authMode !== 'OFFLINE_DETERMINISTIC';
@@ -126,6 +128,19 @@ export function UnitEconomicsBar({
               </>
             )}
           </div>
+
+          <button
+            type="button"
+            data-testid="open-jury-qr-button"
+            onClick={() => {
+              triggerHaptic('tap');
+              onOpenJuryQr();
+            }}
+            className="h-8 px-2.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/70 text-[#1D4ED8] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-2xs"
+          >
+            <QrCode className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Jury QR</span>
+          </button>
 
           <button
             type="button"

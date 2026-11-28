@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpenCheck, Bot, MessageSquareText } from 'lucide-react';
+import { BookOpenCheck, Bot, Layers, MessageSquareText } from 'lucide-react';
 import {
   ApiRequestError,
   applyWorkflowResolution,
@@ -17,11 +17,13 @@ import {
   triggerDemoPreset,
 } from './api/vaniopsApi';
 import { AgentOpsView } from './components/AgentOpsView';
+import { ArchitectureGuideView } from './components/ArchitectureGuideView';
 import {
   ChatDispatchWorkspace,
   WorkspaceChatMessage,
 } from './components/ChatDispatchWorkspace';
 import { ErpLedgerVaultView } from './components/ErpLedgerVaultView';
+import { JuryQrModal } from './components/JuryQrModal';
 import { OnboardingGuideModal } from './components/OnboardingGuideModal';
 import { Sidebar } from './components/Sidebar';
 import { UnitEconomicsBar } from './components/UnitEconomicsBar';
@@ -89,6 +91,7 @@ export default function App() {
   const [state, setState] = useState<VaniOpsState>(() => createInitialShellState());
   const [supervisorToken, setSupervisorToken] = useState('');
   const [guideOpen, setGuideOpen] = useState(false);
+  const [juryQrOpen, setJuryQrOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [isNewDispatch, setIsNewDispatch] = useState(false);
   const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState<boolean>(() => {
@@ -583,6 +586,7 @@ export default function App() {
         telemetry={state.telemetry}
         onOpenMobileNav={() => setMobileNavOpen(true)}
         onOpenGuide={() => setGuideOpen(true)}
+        onOpenJuryQr={() => setJuryQrOpen(true)}
       />
 
       <nav
@@ -593,8 +597,9 @@ export default function App() {
         {(
           [
             { id: 'dispatch', shortLabel: 'AI Chat', label: 'AI Dispatch Chat', icon: MessageSquareText },
-            { id: 'ledger', shortLabel: 'ERP Ledger', label: 'ERP Ledger Vault', icon: BookOpenCheck },
-            { id: 'agent-ops', shortLabel: 'Agent Ops', label: 'Agent Ops', icon: Bot },
+            { id: 'ledger', shortLabel: 'Vault', label: 'ERP Ledger Vault', icon: BookOpenCheck },
+            { id: 'agent-ops', shortLabel: 'Ops', label: 'Agent Ops', icon: Bot },
+            { id: 'architecture', shortLabel: 'Arch', label: 'Architecture & Guide', icon: Layers },
           ] as const
         ).map((tab) => {
           const Icon = tab.icon;
@@ -725,10 +730,25 @@ export default function App() {
               onSendCommsTest={handleSendCommsTest}
             />
           )}
+
+          {state.activeView === 'architecture' && (
+            <ArchitectureGuideView
+              authMode={state.authMode}
+              telemetry={state.telemetry}
+              onTriggerPreset={handleTriggerPreset}
+              onNavigateView={handleSelectView}
+              onOpenJuryQr={() => setJuryQrOpen(true)}
+            />
+          )}
         </main>
       </div>
 
-      <OnboardingGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      <OnboardingGuideModal
+        open={guideOpen}
+        onClose={() => setGuideOpen(false)}
+        onOpenArchitecture={() => handleSelectView('architecture')}
+      />
+      <JuryQrModal open={juryQrOpen} onClose={() => setJuryQrOpen(false)} />
     </div>
   );
 }

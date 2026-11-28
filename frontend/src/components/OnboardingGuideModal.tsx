@@ -5,6 +5,7 @@ import { triggerHaptic } from '../utils/haptics';
 interface OnboardingGuideModalProps {
   open: boolean;
   onClose: () => void;
+  onOpenArchitecture?: () => void;
 }
 
 const GUIDE_STEPS = [
@@ -45,7 +46,11 @@ const GUIDE_STEPS = [
   },
 ];
 
-export function OnboardingGuideModal({ open, onClose }: OnboardingGuideModalProps) {
+export function OnboardingGuideModal({
+  open,
+  onClose,
+  onOpenArchitecture,
+}: OnboardingGuideModalProps) {
   if (!open) return null;
 
   return (
@@ -105,20 +110,36 @@ export function OnboardingGuideModal({ open, onClose }: OnboardingGuideModalProp
           })}
         </div>
 
-        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3">
+        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2.5">
           <span className="font-mono-tabular text-[11px] text-slate-500">
             Supervisor Demo Token: Check VANIOPS_SUPERVISOR_TOKEN env (e.g. SUP-DEMO-123)
           </span>
-          <button
-            type="button"
-            onClick={() => {
-              triggerHaptic('tap');
-              onClose();
-            }}
-            className="h-9 px-4 rounded-lg bg-[#0284C7] hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer"
-          >
-            Got It
-          </button>
+          <div className="flex items-center gap-2">
+            {onOpenArchitecture && (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('tap');
+                  onClose();
+                  onOpenArchitecture();
+                }}
+                className="h-9 px-3.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-[#1D4ED8] text-xs font-semibold cursor-pointer inline-flex items-center gap-1"
+              >
+                <span>Full Architecture &amp; Guide</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                triggerHaptic('tap');
+                onClose();
+              }}
+              className="h-9 px-4 rounded-lg bg-[#0284C7] hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer"
+            >
+              Got It
+            </button>
+          </div>
         </div>
       </div>
     </div>
