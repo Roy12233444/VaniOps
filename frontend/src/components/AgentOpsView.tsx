@@ -255,6 +255,20 @@ export function AgentOpsView({
             >
               {showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             </button>
+            {!supervisorToken.trim() && (
+              <button
+                type="button"
+                onClick={() => {
+                  triggerHaptic('tap');
+                  onSupervisorTokenChange('SUP-DEMO-123');
+                  setTokenVerified(false);
+                  if (poError) setPoError(null);
+                }}
+                className="px-2 py-0.5 rounded-md bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 text-[10px] font-bold text-slate-700 hover:text-[#2563EB] whitespace-nowrap cursor-pointer shrink-0 transition-colors"
+              >
+                Fill PIN
+              </button>
+            )}
             <span
               className={`px-2 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap shrink-0 ${
                 tokenVerified

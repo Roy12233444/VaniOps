@@ -20,7 +20,6 @@ import {
   pcm16Base64ToFloat32,
 } from '../utils/liveAudio';
 
-export type ComposerRouteMode = 'auto' | 'intent' | 'chat';
 export type VoicePersona = 'Zephyr' | 'Kore' | 'Puck' | 'Charon' | 'Fenrir';
 type LiveConnectionState = 'idle' | 'connecting' | 'live' | 'error';
 
@@ -75,7 +74,6 @@ export function MultimodalComposer({
   onSyncBackend,
 }: MultimodalComposerProps) {
   const [inputText, setInputText] = useState('');
-  const [routeMode, setRouteMode] = useState<ComposerRouteMode>('auto');
   const [voicePersona, setVoicePersona] = useState<VoicePersona>('Zephyr');
   const [liveStatus, setLiveStatus] = useState<LiveConnectionState>('idle');
   const [liveError, setLiveError] = useState<string | null>(null);
@@ -362,10 +360,7 @@ export function MultimodalComposer({
 
     triggerHaptic('tap');
 
-    // If Live Voice WebSocket is open and user is not forcing text-only order intent,
-    // allow typing nudges directly into Live Voice OR route normal queries/orders via REST.
-    const shouldRouteChat =
-      routeMode === 'chat' || (routeMode === 'auto' && isQuestionPrompt(trimmed));
+    const shouldRouteChat = isQuestionPrompt(trimmed);
 
     setInputText('');
     if (shouldRouteChat) {
@@ -405,7 +400,7 @@ export function MultimodalComposer({
   return (
     <div
       data-testid="multimodal-composer"
-      className="bg-white border border-slate-200 rounded-2xl shadow-lg p-2.5 sm:p-3 space-y-2"
+      className="bg-white border border-slate-200/90 rounded-3xl shadow-lg px-3 py-2.5 space-y-2"
     >
       {/* Live Voice Session Strip (only rendered when connecting, live, or errored) */}
       {(liveStatus !== 'idle' || liveError) && (
@@ -505,42 +500,8 @@ export function MultimodalComposer({
         </div>
       )}
 
-      {/* Subtle Mode Pills + Hints */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-        <div
-          role="group"
-          aria-label="Composer routing mode"
-          className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-slate-100"
-        >
-          {(
-            [
-              { id: 'auto', label: 'Smart Auto' },
-              { id: 'intent', label: 'Dispatch Order' },
-              { id: 'chat', label: 'Ask Copilot' },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setRouteMode(tab.id)}
-              className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold transition-colors cursor-pointer ${
-                routeMode === tab.id
-                  ? 'bg-white text-[#2563EB] shadow-2xs'
-                  : 'text-slate-600 hover:text-[#0F172A]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <span className="hidden sm:inline font-mono-tabular text-[10.5px] text-slate-400">
-          Voice persona: <strong className="text-slate-600">{voicePersona}</strong> · {language}
-        </span>
-      </div>
-
-      {/* Main Composer Input Row */}
-      <form onSubmit={(e) => void handleSubmit(e)} className="flex items-center gap-1.5 sm:gap-2">
+      {/* Main Zero-Clutter Composer Row */}
+      <form onSubmit={(e) => void handleSubmit(e)} className="flex items-center gap-2">
         <input
           ref={fileInputRef}
           type="file"
@@ -554,9 +515,9 @@ export function MultimodalComposer({
           type="button"
           disabled={busyAction}
           onClick={() => fileInputRef.current?.click()}
-          title="Snap-Parchi Vision OCR (Upload image)"
+          title="Snap-Parchi Vision OCR (Upload photo)"
           aria-label="Upload Snap-Parchi image"
-          className="h-10 w-10 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 hover:text-[#2563EB] text-slate-600 inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+          className="h-10 w-10 rounded-full border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 hover:text-[#2563EB] text-slate-600 inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
         >
           <Camera className="w-4 h-4" />
         </button>
@@ -567,9 +528,10 @@ export function MultimodalComposer({
           onClick={() => void handleSampleParchi()}
           title="Scan Sample Handwritten Parchi"
           aria-label="Scan Sample Handwritten Parchi"
-          className="hidden sm:inline-flex h-10 w-10 rounded-xl border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 hover:text-[#2563EB] text-slate-600 items-center justify-center shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+          className="hidden sm:inline-flex h-10 px-3 rounded-full border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 hover:text-[#2563EB] text-slate-700 items-center justify-center gap-1.5 text-xs font-semibold shrink-0 transition-colors cursor-pointer disabled:opacity-50"
         >
-          <FileImage className="w-4 h-4" />
+          <FileImage className="w-3.5 h-3.5 shrink-0" />
+          <span className="whitespace-nowrap">Sample Parchi</span>
         </button>
 
         <input
@@ -578,21 +540,25 @@ export function MultimodalComposer({
           type="text"
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
-          placeholder="Speak or type any order, parchi, or ERP question in Hindi, Hinglish, or English..."
-          className="flex-1 min-w-0 h-10 px-3 rounded-xl bg-slate-50/70 border border-slate-200 text-[13px] text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 transition-all"
+          placeholder="Speak or type any order or question in Hindi, Hinglish, or English..."
+          className="flex-1 min-w-0 h-10 px-3 rounded-2xl bg-slate-50/60 border border-transparent text-[13px] text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[#2563EB] focus:ring-2 focus:ring-blue-100 transition-all"
         />
 
         <button
           type="button"
           onClick={() => void startLiveSession()}
-          title={liveStatus === 'live' ? 'Stop Gemini 2.5 Live Audio' : 'Start Gemini 2.5 Live Voice (16kHz/24kHz)'}
-          aria-label={liveStatus === 'live' ? 'Stop Live Voice' : 'Start Live Voice Mic'}
-          className={`h-10 px-3 rounded-xl font-semibold text-xs inline-flex items-center justify-center gap-1.5 shrink-0 transition-all cursor-pointer ${
+          title={
             liveStatus === 'live'
-              ? 'bg-[#059669] hover:bg-emerald-700 text-white shadow-xs'
+              ? 'Stop Gemini 2.5 Live Audio'
+              : 'Start Gemini 2.5 Live Voice (16kHz/24kHz)'
+          }
+          aria-label={liveStatus === 'live' ? 'Stop Live Voice' : 'Start Live Voice Mic'}
+          className={`h-10 w-10 sm:w-auto sm:px-3.5 rounded-full font-semibold text-xs inline-flex items-center justify-center gap-1.5 shrink-0 transition-all cursor-pointer ${
+            liveStatus === 'live'
+              ? 'bg-[#059669] hover:bg-emerald-700 text-white shadow-md shadow-emerald-500/25'
               : liveStatus === 'connecting'
-                ? 'bg-amber-500 text-white'
-                : 'bg-blue-50 hover:bg-blue-100 text-[#2563EB] border border-blue-200'
+                ? 'bg-amber-500 text-white shadow-sm'
+                : 'bg-gradient-to-br from-[#2563EB] to-[#4F46E5] hover:brightness-110 text-white shadow-md shadow-blue-500/30'
           }`}
         >
           {liveStatus === 'connecting' ? (
@@ -609,9 +575,16 @@ export function MultimodalComposer({
           type="submit"
           disabled={busyAction || !inputText.trim()}
           aria-label="Send message or order"
-          className="h-10 w-10 rounded-xl bg-[#2563EB] hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-400 text-white inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed shadow-xs"
+          className="h-10 px-4 rounded-full bg-slate-900 hover:bg-[#0F172A] disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed shadow-xs"
         >
-          {busyAction ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+          {busyAction ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <>
+              <span className="hidden sm:inline">Send</span>
+              <Send className="w-3.5 h-3.5" />
+            </>
+          )}
         </button>
       </form>
     </div>
